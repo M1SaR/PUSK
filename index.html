@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>ПУСК</title>
+
+<style>
+html { scroll-behavior: smooth; }
+
+body {
+	margin: 0;
+	font-family: Arial;
+	background: linear-gradient(135deg,#1e1e2f,#2a2a40);
+	color:white;
+	display:flex;
+	justify-content:center;
+}
+
+.container {
+	width:100%;
+	max-width:420px;
+	height:100vh;
+	display:flex;
+	flex-direction:column;
+}
+
+.header {
+	position:sticky;
+	top:0;
+	padding:15px;
+	backdrop-filter:blur(15px);
+	background:rgba(0,0,0,0.3);
+}
+
+.title { text-align:center; }
+
+.timer {
+	text-align:right;
+	font-size:20px;
+	color:#4cff88;
+}
+
+.main {
+	flex:1;
+	overflow-y:auto;
+	padding:15px;
+}
+
+.footer {
+	position:sticky;
+	bottom:0;
+	padding:10px;
+	backdrop-filter:blur(15px);
+	background:rgba(0,0,0,0.3);
+}
+
+.data { margin:8px 0; font-size:18px; }
+.red { color:#ff6b6b; }
+
+input {
+	width:85%;
+	margin:6px auto;
+	display:block;
+	padding:12px;
+	border-radius:12px;
+	border:none;
+}
+
+button {
+	width:100%;
+	padding:14px;
+	margin-top:8px;
+	border-radius:14px;
+	border:none;
+	font-size:18px; /* 🔥 увеличили текст */
+}
+
+/* 🔥 цвета текста кнопок */
+.startBtn { background:#4e8cff; color:white; }
+.checkBtn { background:#9b59ff; color:#4ea3ff; }
+.breakBtn { background:#ff9f43; color:#ff4c4c; }
+
+.green { color:#4cff88; }
+.yellow { color:#ffd93d; }
+.redText { color:#ff4c4c; }
+
+.breakdown {
+	margin-top:10px;
+	padding:10px;
+	border-radius:10px;
+	background:rgba(0,0,0,0.4);
+	animation:fadeIn .5s forwards;
+}
+
+@keyframes fadeIn {
+	from{opacity:0;transform:translateY(20px);}
+	to{opacity:1;transform:translateY(0);}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+<div class="title">ПУСК - Приложение устного счета корректур</div>
+<div class="timer" id="timer">0.00</div>
+</div>
+
+<div class="main">
+<div id="task"></div>
+
+<input id="ans1" placeholder="Корректура в прицел">
+<input id="ans2" placeholder="Корректура по направлению">
+
+<div id="result"></div>
+<div id="breakdown"></div>
+</div>
+
+<div class="footer">
+<button class="startBtn" onclick="start()">Начать</button>
+<button class="checkBtn" onclick="check()">Проверить</button>
+<button id="breakBtn" class="breakBtn" onclick="showBreakdown()" style="display:none;">Разбор</button>
+</div>
+
+</div>
+
+<script>
+let Ku,Shu,X,betaRaw,betaVal,betaOriginal,D,Dsign,OP;
+let correct1,correct2,user1,user2;
+let timerInterval,startTime;
+
+function rand(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function randFloat(a,b,d){return parseFloat((Math.random()*(b-a)+a).toFixed(d));}
+
+function start(){
+result.innerHTML="";
+breakdown.innerHTML="";
+breakBtn.style.display="none";
+
+/* 🔥 очистка полей */
+ans1.value="";
+ans2.value="";
+
+Ku=randFloat(0.1,0.9,1);
+Shu=randFloat(0.01,0.14,2);
+X=rand(5,45);
+
+let l=Math.random()>0.5?"П":"Л";
+let n=rand(3,70);
+betaRaw=l+n;
+
+betaOriginal=(l==="П")?n:-n;
+betaVal=-betaOriginal;
+
+D=rand(3,400);
+Dsign=Math.random()>0.5?1:-1;
+OP=Math.random()>0.5?"справа":"слева";
+
+task.innerHTML=`
+<div class="data">Ку: ${Ku}</div>
+<div class="data">Шу: ${Shu}</div>
+<div class="data">ΔХтыс: ${X}</div>
+<div class="data red">НАБЛЮДЕНИЕ: ${betaRaw} ${(Dsign>0?"+":"-")}${D}</div>
+<div class="data">ОП - ${OP}</div>
+`;
+
+startTimer();
+calculate();
+}
+
+function calculate(){
+correct1=Math.round(D/X);
+if(Dsign>0) correct1*=-1;
+
+let p1=-betaOriginal*Ku;
+let p2=Math.round((D/100)*Shu*100);
+
+let l=betaRaw[0];
+let plus=Dsign>0;
+
+let sign=((OP==="справа"&&plus&&l==="П")||(OP==="слева"&&!plus&&l==="П"))?-1:1;
+
+correct2=Math.round(p1+sign*p2);
+}
+
+function check(){
+clearInterval(timerInterval);
+
+user1=parseInt(ans1.value);
+user2=parseInt(ans2.value);
+
+let err1=Math.abs(user1-correct1);
+let err2=Math.abs(user2-correct2);
+
+let c1=err1===0?"green":(err1*X<=25?"yellow":"redText");
+let c2=err2===0?"green":(err2<=2?"yellow":"redText");
+
+result.innerHTML=`
+<div class="${c1}">Прицел: ${user1} | ${correct1}</div>
+<div class="${c2}">Направление: ${user2} | ${correct2}</div>
+`;
+
+breakBtn.style.display="block";
+}
+
+function showBreakdown(){
+
+let p1=-betaOriginal*Ku;
+let p2raw=(D/100*Shu);
+let p2=Math.round(p2raw*100);
+
+let Dtype=(Dsign>0)?"НЕДОЛЁТ (+)":"ПЕРЕЛЁТ (-)";
+let aimExplain=(Dsign>0)
+?"Недолёт → увеличиваем → знак «-»"
+:"Перелёт → уменьшаем → знак «+»";
+
+let l=betaRaw[0];
+let signExplain="";
+
+if(OP==="справа"&&Dsign>0&&l==="П") signExplain="справа + недолёт + П → знак МИНУС";
+if(OP==="справа"&&Dsign<0&&l==="Л") signExplain="справа + перелёт + Л → знак ПЛЮС";
+if(OP==="слева"&&Dsign>0&&l==="Л") signExplain="слева + недолёт + Л → знак ПЛЮС";
+if(OP==="слева"&&Dsign<0&&l==="П") signExplain="слева + перелёт + П → знак МИНУС";
+
+function errorType(user,correct){
+if(user===correct) return '<span class="green">✔ верно</span>';
+if(Math.abs(user)===Math.abs(correct)) return '<span class="yellow">ошибка в знаке</span>';
+return '<span class="redText">ошибка в вычислении</span>';
+}
+
+breakdown.innerHTML=`
+<div class="breakdown">
+
+<b>📌 Прицел</b><br><br>
+
+${D}/${X} = ${Math.round(D/X)}<br>
+ΔД = ${Dsign>0?"+":"-"}${D} → ${Dtype}<br>
+${aimExplain}<br><br>
+
+Ответ: ${correct1}<br>
+Твой ответ: ${user1} → ${errorType(user1,correct1)}<br><br>
+
+
+<b>📌 Направление</b><br><br>
+
+${betaRaw} → β = ${betaVal}<br><br>
+
+1) -β × Ку = -(${betaOriginal}) × ${Ku} = ${p1.toFixed(2)}<br>
+2) ${D}/100 × ${Shu} = ${p2raw.toFixed(2)} → ${p2}<br><br>
+
+Определение знака:<br>
+ОП: ${OP}<br>
+${Dtype}<br>
+${signExplain}<br><br>
+
+Финальный расчет:<br>
+${p1.toFixed(2)} ${correct2>=p1?"+":"-"} ${p2} = ${correct2}<br><br>
+
+Твой ответ: ${user2} → ${errorType(user2,correct2)}
+
+</div>
+`;
+
+breakdown.scrollIntoView({behavior:"smooth"});
+}
+
+function startTimer(){
+clearInterval(timerInterval);
+startTime=Date.now();
+timerInterval=setInterval(()=>{
+timer.innerText=((Date.now()-startTime)/1000).toFixed(2);
+},10);
+}
+</script>
+
+</body>
+</html>
